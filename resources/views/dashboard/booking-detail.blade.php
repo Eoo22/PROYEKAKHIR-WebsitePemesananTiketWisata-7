@@ -33,11 +33,11 @@
                         </div>
                     @endif
 
-                    @if($booking->payment_proof)
+                    @if($booking->payment_proof_url)
                         <div class="mt-3 pt-3 border-top">
                             <div class="small fw-semibold text-muted mb-2">Bukti Pembayaran Terunggah:</div>
-                            <a href="{{ asset($booking->payment_proof) }}" target="_blank">
-                                <img src="{{ asset($booking->payment_proof) }}" alt="Bukti Bayar" class="img-fluid rounded-3 border" style="max-height: 240px;">
+                            <a href="{{ $booking->payment_proof_url }}" target="_blank">
+                                <img src="{{ $booking->payment_proof_url }}" alt="Bukti Bayar" class="img-fluid rounded-3 border" style="max-height: 240px;">
                             </a>
                         </div>
                     @endif

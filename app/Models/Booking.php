@@ -39,6 +39,19 @@ class Booking extends Model
             || ($this->payment_deadline && now()->greaterThan($this->payment_deadline));
     }
 
+    public function getPaymentProofUrlAttribute(): ?string
+    {
+        if (! $this->payment_proof) {
+            return null;
+        }
+
+        if (str_starts_with($this->payment_proof, 'data:')) {
+            return route('bookings.proof-image', $this->booking_code);
+        }
+
+        return asset($this->payment_proof);
+    }
+
     protected $casts = [
         'visit_date' => 'date',
         'payment_deadline' => 'datetime',

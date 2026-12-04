@@ -234,9 +234,9 @@
                                     <td><span class="badge bg-light text-dark border">{{ $pv->payment_method ?? '-' }}</span></td>
                                     <td class="fw-bold">Rp {{ number_format($pv->total_amount, 0, ',', '.') }}</td>
                                     <td>
-                                        @if($pv->payment_proof)
-                                            <a href="{{ asset($pv->payment_proof) }}" target="_blank" class="d-inline-block">
-                                                <img src="{{ asset($pv->payment_proof) }}" alt="Bukti {{ $pv->booking_code }}" class="rounded-2 border object-fit-cover" style="width: 60px; height: 42px;">
+                                        @if($pv->payment_proof_url)
+                                            <a href="{{ $pv->payment_proof_url }}" target="_blank" class="d-inline-block">
+                                                <img src="{{ $pv->payment_proof_url }}" alt="Bukti {{ $pv->booking_code }}" class="rounded-2 border object-fit-cover" style="width: 60px; height: 42px;">
                                             </a>
                                         @else
                                             <span class="text-muted">-</span>

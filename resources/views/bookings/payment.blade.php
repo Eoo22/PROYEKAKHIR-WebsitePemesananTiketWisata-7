@@ -133,8 +133,8 @@
                     @elseif($booking->status === 'WAITING_VERIFICATION')
                         <div class="border rounded-4 p-4 mb-4 bg-white">
                             <h6 class="fw-bold text-dark mb-2">Bukti Pembayaran Terunggah ({{ $booking->payment_method }})</h6>
-                            @if($booking->payment_proof)
-                                <img src="{{ asset($booking->payment_proof) }}" alt="Bukti Pembayaran" class="img-fluid rounded-3 border mb-2" style="max-height: 280px;">
+                            @if($booking->payment_proof_url)
+                                <img src="{{ $booking->payment_proof_url }}" alt="Bukti Pembayaran" class="img-fluid rounded-3 border mb-2" style="max-height: 280px;">
                             @endif
                             <p class="text-muted small mb-0">
                                 Pembayaran Anda sedang diperiksa oleh Admin atau Pengelola Wisata. Tiket akan aktif otomatis di halaman <strong>Tiket Saya</strong> setelah disetujui.

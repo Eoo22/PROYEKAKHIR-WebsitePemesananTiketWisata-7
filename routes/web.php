@@ -41,6 +41,9 @@ Route::middleware(['auth', 'active.account'])->group(function () {
         Route::post('/destinasi/{destination}/reviews', [ReviewController::class, 'store'])->name('reviews.store');
     });
 
+    // Akses gambar bukti pembayaran (Pemesan, Admin, atau Pengelola destinasi terkait)
+    Route::get('/bookings/{bookingCode}/proof-image', [BookingController::class, 'proofImage'])->name('bookings.proof-image');
+
     // Manajemen Destinasi & Verifikasi Pembayaran (Admin punya akses penuh setara Pengelola)
     Route::middleware(['role:Pengelola Wisata|Admin'])->group(function () {
         Route::get('/dashboard/pengelola/destinasi/tambah', [PengelolaDestinationController::class, 'create'])->name('pengelola.destinations.create');

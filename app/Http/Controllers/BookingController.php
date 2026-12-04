@@ -206,14 +206,57 @@ class BookingController extends Controller
         ]);
 
         $file = $request->file('payment_proof');
-        $uploadDir = public_path('uploads/payment_proofs');
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
+        if (! $file || ! $file->isValid()) {
+            return back()->withErrors(['payment_proof' => 'File bukti pembayaran gagal diproses. Pastikan ukuran gambar tidak terlalu besar (maks. 2–4 MB).']);
         }
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
-        $filename = $booking->booking_code . '-' . time() . '.' . $ext;
-        $file->move($uploadDir, $filename);
-        $proofPath = 'uploads/payment_proofs/' . $filename;
+
+        $isServerless = (bool) (isset($_ENV['VERCEL']) || isset($_SERVER['VERCEL']) || getenv('VERCEL'));
+        $uploadDir = public_path('uploads/payment_proofs');
+
+        if (! $isServerless && (is_dir($uploadDir) || is_writable(public_path('uploads')) || is_writable(public_path()))) {
+            if (! is_dir($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
+            }
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+            $filename = $booking->booking_code . '-' . time() . '.' . $ext;
+            $file->move($uploadDir, $filename);
+            $proofPath = 'uploads/payment_proofs/' . $filename;
+        } else {
+            // Vercel serverless bersifat read-only pada public/: simpan sebagai data URI terkompresi di database
+            $rawBytes = @file_get_contents($file->getRealPath());
+            if ($rawBytes === false) {
+                return back()->withErrors(['payment_proof' => 'Gagal membaca file bukti pembayaran.']);
+            }
+
+            $mime = $file->getMimeType() ?: 'image/jpeg';
+            $binary = $rawBytes;
+
+            if (function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+                $img = @imagecreatefromstring($rawBytes);
+                if ($img !== false) {
+                    $w = imagesx($img);
+                    $h = imagesy($img);
+                    $maxW = 1000;
+                    if ($w > $maxW) {
+                        $newH = (int) round($h * ($maxW / $w));
+                        $resized = imagecreatetruecolor($maxW, $newH);
+                        imagecopyresampled($resized, $img, 0, 0, 0, 0, $maxW, $newH, $w, $h);
+                        imagedestroy($img);
+                        $img = $resized;
+                    }
+                    ob_start();
+                    imagejpeg($img, null, 75);
+                    $compressed = ob_get_clean();
+                    imagedestroy($img);
+                    if ($compressed !== false && strlen($compressed) > 0) {
+                        $binary = $compressed;
+                        $mime = 'image/jpeg';
+                    }
+                }
+            }
+
+            $proofPath = 'data:' . $mime . ';base64,' . base64_encode($binary);
+        }
 
         DB::transaction(function () use ($booking, $request, $proofPath) {
             // Hentikan timer otomatis (payment_deadline = null) setelah bukti diunggah
@@ -414,5 +457,45 @@ class BookingController extends Controller
             ->paginate(10);
 
         return view('bookings.index', compact('bookings'));
+    }
+
+    public function proofImage($bookingCode)
+    {
+        $user = Auth::user();
+        $booking = Booking::with('destination')->where('booking_code', $bookingCode)->firstOrFail();
+
+        $allowed = $user && (
+            $user->hasRole('Admin')
+            || $booking->user_id === $user->id
+            || ($user->hasRole('Pengelola Wisata') && $booking->destination?->user_id === $user->id)
+        );
+
+        if (! $allowed) {
+            abort(403);
+        }
+
+        $proof = $booking->payment_proof;
+        if (! $proof) {
+            abort(404);
+        }
+
+        if (preg_match('/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/s', $proof, $matches)) {
+            $binary = base64_decode($matches[2], true);
+            if ($binary === false) {
+                abort(404);
+            }
+
+            return response($binary, 200, [
+                'Content-Type' => $matches[1],
+                'Cache-Control' => 'private, max-age=3600',
+            ]);
+        }
+
+        $localPath = public_path($proof);
+        if (is_file($localPath)) {
+            return response()->file($localPath);
+        }
+
+        abort(404);
     }
 }
