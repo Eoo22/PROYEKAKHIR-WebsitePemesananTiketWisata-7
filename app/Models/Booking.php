@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Booking extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'booking_code',
+        'user_id',
+        'destination_id',
+        'visit_date',
+        'subtotal',
+        'service_fee',
+        'total_amount',
+        'customer_name',
+        'customer_email',
+        'customer_phone',
+        'status',
+        'payment_deadline',
+        'snap_token',
+        'payment_method',
+        'payment_proof',
+        'rejection_reason',
+        'rejected_at',
+    ];
+
+    public function isExpired(): bool
+    {
+        if (in_array($this->status, ['PAID', 'WAITING_VERIFICATION', 'CANCELLED'], true)) {
+            return false;
+        }
+
+        return $this->status === 'EXPIRED'
+            || ($this->payment_deadline && now()->greaterThan($this->payment_deadline));
+    }
+
+    protected $casts = [
+        'visit_date' => 'date',
+        'payment_deadline' => 'datetime',
+        'rejected_at' => 'datetime',
+        'subtotal' => 'decimal:2',
+        'service_fee' => 'decimal:2',
+        'total_amount' => 'decimal:2',
+    ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function destination()
+    {
+        return $this->belongsTo(Destination::class);
+    }
+
+    public function details()
+    {
+        return $this->hasMany(BookingDetail::class);
+    }
+
+    public function payment()
+    {
+        return $this->hasOne(Payment::class);
+    }
+
+    public function etickets()
+    {
+        return $this->hasMany(Eticket::class);
+    }
+
+    public function passengers()
+    {
+        return $this->hasMany(BookingPassenger::class)->orderBy('ticket_number');
+    }
+
+    public function review()
+    {
+        return $this->hasOne(Review::class);
+    }
+}
