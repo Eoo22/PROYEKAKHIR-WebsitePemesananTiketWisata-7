@@ -4,7 +4,7 @@
 > Tema: **Website Pemesanan Tiket Wisata Indonesia (Domestic Eco & Heritage Tourism)**  
 > Gaya Desain: **Nature & Adventure dengan Nuansa 3D Depth**
 
----
+
 
 ## 1. Deskripsi Aplikasi
 **Travelinsa** adalah platform digital berbasis web yang menghubungkan wisatawan nusantara dengan pengelola destinasi wisata di seluruh Indonesia. Pengguna dapat mengeksplorasi destinasi alam, budaya, dan edukasi, mengecek kuota kunjungan secara real-time, memesan tiket, melakukan pembayaran terverifikasi, dan mendapatkan **E-Ticket digital berbasis QR Code**.
