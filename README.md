@@ -52,7 +52,7 @@ Semua password akun: `password123`
    ```
 4. Buka di browser: `http://127.0.0.1:8000`
 
----
+
 
 ## 5. Alur Pemesanan & Pembayaran (Sandbox Demo)
 1. Buka halaman Beranda atau [Katalog Destinasi](http://127.0.0.1:8000/destinasi).
