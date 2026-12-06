@@ -452,6 +452,11 @@
                                     <span class="badge {{ $b->status === 'PAID' ? 'bg-success' : (in_array($b->status, ['EXPIRED','REJECTED','CANCELLED']) ? 'bg-danger' : 'bg-warning text-dark') }} rounded-pill px-2 py-1">
                                         {{ $b->status }}
                                     </span>
+                                    @if($b->status === 'REJECTED' && $b->refund_amount)
+                                        <div class="text-success fw-semibold mt-1" style="font-size:0.7rem;">
+                                            Saldo dikembalikan: Rp {{ number_format($b->refund_amount, 0, ',', '.') }}
+                                        </div>
+                                    @endif
                                 </td>
                                 <td>
                                     <a href="{{ route('admin.bookings.show', $b->booking_code) }}" class="btn btn-sm btn-outline-success rounded-pill px-3 py-0">

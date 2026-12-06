@@ -27,9 +27,16 @@
                         <div class="d-flex justify-content-between"><span class="text-muted">Total Bayar:</span><strong class="text-success">Rp {{ number_format($booking->total_amount, 0, ',', '.') }}</strong></div>
                     </div>
 
-                    @if($booking->rejection_reason)
+                    @if($booking->rejection_reason || $booking->refund_amount)
                         <div class="alert alert-danger small rounded-3 mt-3 mb-0">
-                            <strong>Alasan Penolakan Terakhir:</strong> {{ $booking->rejection_reason }}
+                            @if($booking->rejection_reason)
+                                <div><strong>Alasan Penolakan Terakhir:</strong> {{ $booking->rejection_reason }}</div>
+                            @endif
+                            @if($booking->refund_amount)
+                                <div class="text-success fw-semibold mt-1">
+                                    Saldo pelanggan dikembalikan otomatis: Rp {{ number_format($booking->refund_amount, 0, ',', '.') }}
+                                </div>
+                            @endif
                         </div>
                     @endif
 

@@ -27,6 +27,8 @@ class Booking extends Model
         'payment_proof',
         'rejection_reason',
         'rejected_at',
+        'refund_amount',
+        'refunded_at',
     ];
 
     public function isExpired(): bool
@@ -56,9 +58,11 @@ class Booking extends Model
         'visit_date' => 'date',
         'payment_deadline' => 'datetime',
         'rejected_at' => 'datetime',
+        'refunded_at' => 'datetime',
         'subtotal' => 'decimal:2',
         'service_fee' => 'decimal:2',
         'total_amount' => 'decimal:2',
+        'refund_amount' => 'decimal:2',
     ];
 
     public function user()

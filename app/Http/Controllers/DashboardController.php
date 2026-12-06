@@ -226,8 +226,13 @@ class DashboardController extends Controller
         $destinations = $destinationsQuery->get();
 
         $destIds = $destinations->pluck('id');
-        $totalBookings = Booking::whereIn('destination_id', $destIds)->count();
-        $totalRevenue = Booking::whereIn('destination_id', $destIds)->where('status', 'PAID')->sum('subtotal');
+        $paidBookings = Booking::with('details')
+            ->whereIn('destination_id', $destIds)
+            ->where('status', 'PAID')
+            ->get();
+        $totalBookings = $paidBookings->count();
+        $ticketsSold = (int) $paidBookings->sum(fn ($b) => $b->details->sum('quantity'));
+        $totalRevenue = (float) $paidBookings->sum('subtotal');
 
         $pendingVerifications = Booking::with(['destination', 'user', 'details.ticketPackage'])
             ->whereIn('destination_id', $destIds)
@@ -250,6 +255,7 @@ class DashboardController extends Controller
         return view('dashboard.pengelola', compact(
             'destinations',
             'totalBookings',
+            'ticketsSold',
             'totalRevenue',
             'pendingVerifications',
             'recentBookings',

@@ -337,9 +337,9 @@
 <style>
 /* ======= NUSANTARA PALETTE TOKENS FOR JELAJAH WISATA ======= */
 .explore-catalog-section {
-    background-color: #FAF7F0;
-    background-image: radial-gradient(circle at 90% 10%, rgba(200, 155, 60, 0.05) 0%, transparent 45%),
-                      radial-gradient(circle at 10% 80%, rgba(22, 101, 52, 0.04) 0%, transparent 45%);
+    background-color: #F6F4EC;
+    background-image: radial-gradient(circle at 90% 10%, rgba(217, 155, 56, 0.06) 0%, transparent 45%),
+                      radial-gradient(circle at 10% 80%, rgba(31, 110, 67, 0.05) 0%, transparent 45%);
 }
 .text-forest { color: #0B2918 !important; }
 .text-forest-dark { color: #0F291A !important; }
@@ -470,11 +470,11 @@
 
 /* ======= FILTER CARD & BATIK HAIRLINE ======= */
 .explore-filter-card {
-    background: #FFFFFF;
-    border: 1px solid rgba(200, 155, 60, 0.25);
+    background: linear-gradient(180deg, #FFFFFF 0%, #FCFBF8 100%);
+    border: 1.5px solid #D6E0D3;
     border-radius: 1.35rem;
     padding: 1.25rem 1.5rem;
-    box-shadow: 0 8px 28px rgba(11, 41, 24, 0.06);
+    box-shadow: 0 8px 26px rgba(18, 56, 36, 0.06);
 }
 .batik-hairline-divider {
     position: relative;
@@ -536,7 +536,7 @@
 .featured-destination-banner {
     border-radius: 1.5rem;
     overflow: hidden;
-    border: 1px solid rgba(200, 155, 60, 0.35);
+    border: 1.5px solid rgba(200, 155, 60, 0.45);
     box-shadow: 0 12px 36px rgba(11, 41, 24, 0.1);
     background: #FFFFFF;
 }
@@ -568,11 +568,11 @@
 
 /* ======= DESTINATION CARDS ======= */
 .dest-card {
-    background: #FFFFFF;
-    border: 1px solid rgba(11, 41, 24, 0.08);
+    background: linear-gradient(180deg, #FFFFFF 0%, #FCFBF8 100%);
+    border: 1.5px solid #D6E0D3;
     border-radius: 1.35rem;
     overflow: hidden;
-    box-shadow: 0 8px 26px rgba(11, 41, 24, 0.07);
+    box-shadow: 0 8px 24px rgba(18, 56, 36, 0.06);
     transition: transform 0.3s cubic-bezier(0.165, 0.84, 0.44, 1), box-shadow 0.3s ease, border-color 0.3s ease;
     height: 100%;
     display: flex;
@@ -580,8 +580,8 @@
 }
 .dest-card:hover {
     transform: translateY(-6px);
-    box-shadow: 0 20px 44px rgba(11, 41, 24, 0.14);
-    border-color: rgba(200, 155, 60, 0.45);
+    box-shadow: 0 18px 38px rgba(18, 56, 36, 0.12);
+    border-color: #88B899;
 }
 .dest-card-img-wrap {
     position: relative;

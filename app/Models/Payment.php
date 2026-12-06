@@ -18,12 +18,16 @@ class Payment extends Model
         'transaction_status',
         'raw_response',
         'settlement_time',
+        'refund_amount',
+        'refunded_at',
     ];
 
     protected $casts = [
         'gross_amount' => 'decimal:2',
+        'refund_amount' => 'decimal:2',
         'raw_response' => 'array',
         'settlement_time' => 'datetime',
+        'refunded_at' => 'datetime',
     ];
 
     public function booking()

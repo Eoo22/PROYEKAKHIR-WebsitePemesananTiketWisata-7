@@ -3,9 +3,15 @@
 @section('content')
 <div class="py-5 bg-light bg-opacity-50">
     <div class="container">
-        <div class="mb-4">
-            <h2 class="fw-bold text-dark">Riwayat Tiket &amp; Pesanan Saya</h2>
-            <p class="text-muted">Kelola pemesanan wisata Anda, cek status pembayaran, dan lihat seluruh kode tiket unik Anda.</p>
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+            <div>
+                <h2 class="fw-bold text-dark mb-1">Riwayat Tiket &amp; Pesanan Saya</h2>
+                <p class="text-muted mb-0">Kelola pemesanan wisata Anda, cek status pembayaran, dan lihat seluruh kode tiket unik Anda.</p>
+            </div>
+            <div class="card card-nature-3d px-4 py-3 flex-shrink-0">
+                <span class="text-muted d-block" style="font-size: 0.74rem;">Saldo Pengembalian Anda</span>
+                <span class="fs-5 fw-bold text-success">Rp {{ number_format(auth()->user()->balance ?? 0, 0, ',', '.') }}</span>
+            </div>
         </div>
 
         @if(session('success'))
@@ -73,9 +79,16 @@
                         </div>
                     </div>
 
-                    @if($booking->status === 'REJECTED' && $booking->rejection_reason)
+                    @if($booking->status === 'REJECTED')
                         <div class="alert alert-danger small rounded-3 mt-3 mb-0 py-2">
-                            <strong>Alasan Penolakan:</strong> {{ $booking->rejection_reason }}
+                            @if($booking->rejection_reason)
+                                <div><strong>Alasan Penolakan:</strong> {{ $booking->rejection_reason }}</div>
+                            @endif
+                            @if($booking->refund_amount)
+                                <div class="mt-1 fw-semibold text-success">
+                                    <i class="bi bi-wallet2 me-1"></i>Saldo sebesar Rp {{ number_format($booking->refund_amount, 0, ',', '.') }} telah dikembalikan otomatis ke akun Anda.
+                                </div>
+                            @endif
                         </div>
                     @endif
 

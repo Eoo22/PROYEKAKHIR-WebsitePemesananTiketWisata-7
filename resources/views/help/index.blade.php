@@ -449,12 +449,12 @@
 
 /* FAQ Sections */
 .help-section {
-    background: white;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FCFBF8 100%);
     border-radius: 1.25rem;
     padding: 1.75rem;
     margin-bottom: 1.5rem;
-    border: 1px solid rgba(200,155,60,0.2);
-    box-shadow: 0 4px 16px rgba(11,41,24,0.05);
+    border: 1.5px solid #D6E0D3;
+    box-shadow: 0 4px 16px rgba(18, 56, 36, 0.05);
 }
 .help-section-header {
     display: flex;
@@ -497,12 +497,12 @@
 
 /* Contact Card */
 .help-contact-card {
-    background: linear-gradient(135deg, #0B2918, #166534);
+    background: linear-gradient(145deg, #123824, #1F6E43);
     border-radius: 1.25rem;
     padding: 1.5rem;
     color: white;
-    border: 1px solid rgba(200,155,60,0.35);
-    box-shadow: 0 12px 30px rgba(11,41,24,0.18);
+    border: 1.5px solid rgba(223, 204, 162, 0.45);
+    box-shadow: 0 12px 28px rgba(18, 56, 36, 0.16);
 }
 .help-contact-header {
     display: flex;
@@ -523,11 +523,11 @@
 
 /* Contact Form */
 .help-form-card {
-    background: white;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FCFBF8 100%);
     border-radius: 1.25rem;
     padding: 1.75rem;
-    border: 1px solid rgba(200,155,60,0.2);
-    box-shadow: 0 4px 16px rgba(11,41,24,0.05);
+    border: 1.5px solid #D6E0D3;
+    box-shadow: 0 4px 16px rgba(18, 56, 36, 0.05);
 }
 .help-form-card .form-control, .help-form-card .form-select {
     border: 1.5px solid #E2E8F0;

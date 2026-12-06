@@ -56,10 +56,17 @@
                         @endif
                     </div>
 
-                    @if($booking->status === 'REJECTED' && $booking->rejection_reason)
+                    @if($booking->status === 'REJECTED')
                         <div class="alert alert-danger rounded-4 small mb-4">
-                            <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> Alasan Penolakan dari Admin/Pengelola:</div>
-                            <p class="mb-0">{{ $booking->rejection_reason }}</p>
+                            @if($booking->rejection_reason)
+                                <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> Alasan Penolakan dari Admin/Pengelola:</div>
+                                <p class="mb-1">{{ $booking->rejection_reason }}</p>
+                            @endif
+                            @if($booking->refund_amount)
+                                <div class="fw-semibold text-success mt-1">
+                                    <i class="bi bi-wallet2 me-1"></i> Dana sebesar Rp {{ number_format($booking->refund_amount, 0, ',', '.') }} otomatis dikembalikan ke Saldo Travelinsa Anda (Saldo saat ini: Rp {{ number_format(auth()->user()->balance ?? 0, 0, ',', '.') }}).
+                                </div>
+                            @endif
                         </div>
                     @endif
 
@@ -146,9 +153,13 @@
                     @else
                         <form action="{{ route('bookings.submit-proof', $booking->booking_code) }}" method="POST" enctype="multipart/form-data" id="manual-payment-form">
                             @csrf
+                            @php
+                                $userBalance = (float) (auth()->user()->balance ?? 0);
+                                $canUseSaldo = $userBalance >= (float) $booking->total_amount;
+                            @endphp
 
                             <div class="mb-3">
-                                <label class="form-label fw-bold text-dark small">1. Pilih Metode Pembayaran Manual</label>
+                                <label class="form-label fw-bold text-dark small">1. Pilih Metode Pembayaran</label>
                                 <div class="row g-2">
                                     @foreach(['BCA', 'Mandiri', 'BRI', 'BNI', 'QRIS'] as $method)
                                         <div class="col-6 col-md-4">
@@ -159,6 +170,13 @@
                                             </label>
                                         </div>
                                     @endforeach
+                                    <div class="col-6 col-md-4">
+                                        <input type="radio" class="btn-check" name="payment_method" id="pay-SALDO" value="SALDO"
+                                            {{ old('payment_method') === 'SALDO' ? 'checked' : '' }} {{ $canUseSaldo ? '' : 'disabled' }}>
+                                        <label class="btn btn-outline-warning text-dark w-100 py-2 fw-semibold rounded-3 {{ $canUseSaldo ? '' : 'opacity-50' }}" for="pay-SALDO">
+                                            Saldo (Rp {{ number_format($userBalance, 0, ',', '.') }})
+                                        </label>
+                                    </div>
                                 </div>
                             </div>
 
@@ -168,7 +186,7 @@
                                 <div class="small text-muted mt-1" id="selected-method-note">Transfer tepat sesuai nominal total pembayaran lalu unggah foto/screenshot bukti bayar di bawah ini.</div>
                             </div>
 
-                            <div class="mb-4">
+                            <div class="mb-4" id="payment-proof-group">
                                 <label for="payment_proof" class="form-label fw-bold text-dark small">2. Unggah Bukti Pembayaran (Hanya Gambar JPG / PNG / WEBP)</label>
                                 <input type="file" class="form-control" name="payment_proof" id="payment_proof"
                                     accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required>
@@ -177,7 +195,7 @@
 
                             <div class="d-grid gap-2">
                                 <button type="submit" id="btn-submit-proof" class="btn btn-sunset w-100 py-3 fw-bold">
-                                    <i class="bi bi-cloud-upload-fill me-1"></i> Kirim Bukti Pembayaran
+                                    <i class="bi bi-cloud-upload-fill me-1"></i> Kirim Pembayaran
                                 </button>
                                 <a href="{{ route('customer.bookings') }}" class="btn btn-outline-secondary rounded-pill py-2 text-center">
                                     Lihat Riwayat di Tiket Saya
@@ -199,13 +217,16 @@ document.addEventListener('DOMContentLoaded', function () {
         Mandiri: { title: 'Bank Mandiri — No. Rek 1400-0098-7654-3 a.n. Travelinsa Wisata Nusantara', note: 'Transfer sesuai total tagihan dan unggah screenshot/foto bukti transfer.' },
         BRI: { title: 'Bank BRI — No. Rek 0021-0100-5544-301 a.n. Travelinsa Wisata Nusantara', note: 'Transfer sesuai total tagihan dan unggah screenshot/foto bukti transfer.' },
         BNI: { title: 'Bank BNI — No. Rek 0987-6543-21 a.n. Travelinsa Wisata Nusantara', note: 'Transfer sesuai total tagihan dan unggah screenshot/foto bukti transfer.' },
-        QRIS: { title: 'QRIS Travelinsa Merchant — NMID ID1026000012345 (a.n. Travelinsa)', note: 'Lakukan pembayaran via e-wallet/m-banking QRIS lalu unggah screenshot struk pembayaran.' }
+        QRIS: { title: 'QRIS Travelinsa Merchant — NMID ID1026000012345 (a.n. Travelinsa)', note: 'Lakukan pembayaran via e-wallet/m-banking QRIS lalu unggah screenshot struk pembayaran.' },
+        SALDO: { title: 'Saldo Travelinsa (Rp {{ number_format(auth()->user()->balance ?? 0, 0, ',', '.') }})', note: 'Saldo Anda akan dipotong otomatis sesuai total tagihan tanpa perlu mengunggah bukti transfer.' }
     };
 
     const radios = document.querySelectorAll('input[name="payment_method"]');
     const labelEl = document.getElementById('selected-method-label');
     const accEl = document.getElementById('selected-method-account');
     const noteEl = document.getElementById('selected-method-note');
+    const proofGroup = document.getElementById('payment-proof-group');
+    const proofInput = document.getElementById('payment_proof');
 
     function syncMethod() {
         const checked = document.querySelector('input[name="payment_method"]:checked');
@@ -213,11 +234,15 @@ document.addEventListener('DOMContentLoaded', function () {
         labelEl.innerText = checked.value;
         accEl.innerText = accounts[checked.value].title;
         noteEl.innerText = accounts[checked.value].note;
+        if (proofGroup && proofInput) {
+            const isSaldo = checked.value === 'SALDO';
+            proofGroup.style.display = isSaldo ? 'none' : '';
+            proofInput.required = !isSaldo;
+        }
     }
     radios.forEach(r => r.addEventListener('change', syncMethod));
     syncMethod();
 
-    const proofInput = document.getElementById('payment_proof');
     if (proofInput) {
         proofInput.addEventListener('change', function () {
             const file = this.files[0];

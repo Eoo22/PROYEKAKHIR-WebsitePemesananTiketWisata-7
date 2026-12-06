@@ -34,8 +34,8 @@
         <div class="row g-4 mb-4">
             <div class="col-md-6">
                 <div class="card card-nature-3d border-0 p-4">
-                    <span class="text-muted small d-block">Total Pemesanan (Destinasi Anda)</span>
-                    <h3 class="fw-bold text-dark mb-0">{{ $totalBookings }} Pemesanan</h3>
+                    <span class="text-muted small d-block">Tiket Terjual Lunas / PAID (Destinasi Anda)</span>
+                    <h3 class="fw-bold text-dark mb-0">{{ $ticketsSold }} Tiket ({{ $totalBookings }} Transaksi)</h3>
                 </div>
             </div>
             <div class="col-md-6">

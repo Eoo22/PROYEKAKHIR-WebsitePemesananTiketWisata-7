@@ -27,6 +27,7 @@ class User extends Authenticatable
         'password',
         'is_active',
         'is_pengelola_active',
+        'balance',
     ];
 
     /**
@@ -51,6 +52,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'is_pengelola_active' => 'boolean',
+            'balance' => 'decimal:2',
         ];
     }
 

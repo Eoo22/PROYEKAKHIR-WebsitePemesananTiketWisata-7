@@ -10,6 +10,7 @@ use App\Models\Destination;
 use App\Models\Eticket;
 use App\Models\Payment;
 use App\Models\TicketPackage;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -194,16 +195,59 @@ class BookingController extends Controller
         }
 
         $request->validate([
-            'payment_method' => 'required|in:BCA,Mandiri,BRI,BNI,QRIS',
-            'payment_proof' => 'required|file|mimes:jpg,jpeg,png,webp|mimetypes:image/jpeg,image/png,image/webp|max:4096',
+            'payment_method' => 'required|in:BCA,Mandiri,BRI,BNI,QRIS,SALDO',
+            'payment_proof' => 'required_unless:payment_method,SALDO|file|mimes:jpg,jpeg,png,webp|mimetypes:image/jpeg,image/png,image/webp|max:4096',
         ], [
             'payment_method.required' => 'Pilih metode pembayaran terlebih dahulu.',
             'payment_method.in' => 'Metode pembayaran tidak valid.',
-            'payment_proof.required' => 'Bukti pembayaran wajib diunggah.',
+            'payment_proof.required_unless' => 'Bukti pembayaran wajib diunggah untuk metode transfer/QRIS.',
             'payment_proof.mimes' => 'Bukti pembayaran harus berupa file gambar (JPG, JPEG, PNG, atau WEBP).',
             'payment_proof.mimetypes' => 'Format file ditolak. Hanya file gambar JPG, PNG, atau WEBP yang diperbolehkan.',
             'payment_proof.max' => 'Ukuran file maksimal 4 MB.',
         ]);
+
+        if ($request->payment_method === 'SALDO') {
+            try {
+                DB::transaction(function () use ($booking) {
+                    $lockedBooking = Booking::with(['details', 'destination', 'payment', 'passengers'])
+                        ->where('id', $booking->id)
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    if ($lockedBooking->status === 'PAID') {
+                        return;
+                    }
+
+                    $lockedUser = User::where('id', Auth::id())->lockForUpdate()->firstOrFail();
+                    if ((float) $lockedUser->balance < (float) $lockedBooking->total_amount) {
+                        throw new \RuntimeException('Saldo Anda (Rp ' . number_format($lockedUser->balance, 0, ',', '.') . ') tidak mencukupi untuk total tagihan Rp ' . number_format($lockedBooking->total_amount, 0, ',', '.') . '.');
+                    }
+
+                    $lockedUser->decrement('balance', $lockedBooking->total_amount);
+
+                    Payment::updateOrCreate(
+                        ['booking_id' => $lockedBooking->id],
+                        [
+                            'transaction_id' => 'PAY-SLD-' . strtoupper(Str::random(8)),
+                            'payment_type' => 'saldo',
+                            'payment_proof' => null,
+                            'gross_amount' => $lockedBooking->total_amount,
+                            'transaction_status' => 'settlement',
+                            'settlement_time' => now(),
+                            'refund_amount' => null,
+                            'refunded_at' => null,
+                        ]
+                    );
+
+                    $this->settleBookingAndIssueTickets($lockedBooking, 'SALDO');
+                });
+            } catch (\RuntimeException $e) {
+                return back()->withErrors(['payment_method' => $e->getMessage()]);
+            }
+
+            return redirect()->route('bookings.eticket', $booking->booking_code)
+                ->with('success', 'Pembayaran dengan Saldo Travelinsa berhasil! E-Ticket Anda sudah aktif.');
+        }
 
         $file = $request->file('payment_proof');
         if (! $file || ! $file->isValid()) {
@@ -266,6 +310,8 @@ class BookingController extends Controller
                 'payment_proof' => $proofPath,
                 'payment_deadline' => null,
                 'rejection_reason' => null,
+                'refund_amount' => null,
+                'refunded_at' => null,
             ]);
 
             Payment::updateOrCreate(
@@ -276,12 +322,75 @@ class BookingController extends Controller
                     'payment_proof' => $proofPath,
                     'gross_amount' => $booking->total_amount,
                     'transaction_status' => 'waiting_verification',
+                    'refund_amount' => null,
+                    'refunded_at' => null,
                 ]
             );
         });
 
         return redirect()->route('bookings.payment', $booking->booking_code)
             ->with('success', 'Bukti pembayaran berhasil diunggah. Timer otomatis dihentikan dan status kini Menunggu Verifikasi.');
+    }
+
+    private function settleBookingAndIssueTickets(Booking $lockedBooking, ?string $paymentMethodOverride = null): void
+    {
+        $totalQty = (int) $lockedBooking->details->sum('quantity');
+
+        DailyQuota::firstOrCreate(
+            ['destination_id' => $lockedBooking->destination_id, 'visit_date' => $lockedBooking->visit_date],
+            ['total_quota' => $lockedBooking->destination->default_quota, 'booked_quota' => 0]
+        );
+
+        $quota = DailyQuota::where('destination_id', $lockedBooking->destination_id)
+            ->where('visit_date', $lockedBooking->visit_date)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if (($quota->booked_quota + $totalQty) > $quota->total_quota) {
+            throw new \RuntimeException("Overbooking dicegah: kuota tanggal {$lockedBooking->visit_date->format('d/m/Y')} tersisa {$quota->remaining_quota} tiket (dibutuhkan {$totalQty}).");
+        }
+
+        $quota->increment('booked_quota', $totalQty);
+
+        $updateData = [
+            'status' => 'PAID',
+            'payment_deadline' => null,
+            'rejection_reason' => null,
+            'refund_amount' => null,
+            'refunded_at' => null,
+        ];
+        if ($paymentMethodOverride) {
+            $updateData['payment_method'] = $paymentMethodOverride;
+        }
+        $lockedBooking->update($updateData);
+
+        if ($lockedBooking->payment) {
+            $lockedBooking->payment->update([
+                'transaction_status' => 'settlement',
+                'settlement_time' => now(),
+                'refund_amount' => null,
+                'refunded_at' => null,
+            ]);
+        }
+
+        if ($lockedBooking->etickets()->count() === 0) {
+            $passengers = $lockedBooking->passengers->values();
+            for ($i = 1; $i <= $totalQty; $i++) {
+                $passenger = $passengers->get($i - 1);
+                $eticket = Eticket::create([
+                    'booking_id' => $lockedBooking->id,
+                    'ticket_code' => 'TKT-' . date('ymd') . '-' . strtoupper(Str::random(6)),
+                    'qr_code_path' => null,
+                    'visitor_name' => $passenger?->full_name ?? "Tiket #{$i} - {$lockedBooking->customer_name}",
+                    'visitor_identity' => $passenger?->masked_nik,
+                    'status' => 'VALID',
+                ]);
+
+                if ($passenger) {
+                    $passenger->update(['eticket_id' => $eticket->id]);
+                }
+            }
+        }
     }
 
     public function verifyPayment($bookingCode)
@@ -314,55 +423,7 @@ class BookingController extends Controller
                     throw new \RuntimeException("Pemesanan {$lockedBooking->booking_code} tidak berada dalam status Menunggu Verifikasi.");
                 }
 
-                $totalQty = (int) $lockedBooking->details->sum('quantity');
-
-                DailyQuota::firstOrCreate(
-                    ['destination_id' => $lockedBooking->destination_id, 'visit_date' => $lockedBooking->visit_date],
-                    ['total_quota' => $lockedBooking->destination->default_quota, 'booked_quota' => 0]
-                );
-
-                $quota = DailyQuota::where('destination_id', $lockedBooking->destination_id)
-                    ->where('visit_date', $lockedBooking->visit_date)
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                if (($quota->booked_quota + $totalQty) > $quota->total_quota) {
-                    throw new \RuntimeException("Overbooking dicegah: kuota tanggal {$lockedBooking->visit_date->format('d/m/Y')} tersisa {$quota->remaining_quota} tiket (dibutuhkan {$totalQty}).");
-                }
-
-                $quota->increment('booked_quota', $totalQty);
-
-                $lockedBooking->update([
-                    'status' => 'PAID',
-                    'payment_deadline' => null,
-                    'rejection_reason' => null,
-                ]);
-
-                if ($lockedBooking->payment) {
-                    $lockedBooking->payment->update([
-                        'transaction_status' => 'settlement',
-                        'settlement_time' => now(),
-                    ]);
-                }
-
-                if ($lockedBooking->etickets()->count() === 0) {
-                    $passengers = $lockedBooking->passengers->values();
-                    for ($i = 1; $i <= $totalQty; $i++) {
-                        $passenger = $passengers->get($i - 1);
-                        $eticket = Eticket::create([
-                            'booking_id' => $lockedBooking->id,
-                            'ticket_code' => 'TKT-' . date('ymd') . '-' . strtoupper(Str::random(6)),
-                            'qr_code_path' => null,
-                            'visitor_name' => $passenger?->full_name ?? "Tiket #{$i} - {$lockedBooking->customer_name}",
-                            'visitor_identity' => $passenger?->masked_nik,
-                            'status' => 'VALID',
-                        ]);
-
-                        if ($passenger) {
-                            $passenger->update(['eticket_id' => $eticket->id]);
-                        }
-                    }
-                }
+                $this->settleBookingAndIssueTickets($lockedBooking);
 
                 return 'verified';
             });
@@ -399,26 +460,51 @@ class BookingController extends Controller
             abort(403, 'Anda tidak berwenang menolak pembayaran destinasi ini.');
         }
 
-        if ($booking->status !== 'WAITING_VERIFICATION') {
-            return back()->with('error', "Hanya pemesanan berstatus WAITING_VERIFICATION yang dapat ditolak.");
+        try {
+            $refundAmount = DB::transaction(function () use ($booking, $validated) {
+                $lockedBooking = Booking::with('payment')
+                    ->where('id', $booking->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($lockedBooking->status !== 'WAITING_VERIFICATION') {
+                    throw new \RuntimeException('Hanya pemesanan berstatus WAITING_VERIFICATION yang dapat ditolak.');
+                }
+
+                // Karena pembayaran tidak disetujui: kembalikan saldo pelanggan secara otomatis,
+                // sementara pendapatan (hanya PAID) & kuota/tiket (hanya PAID) tetap tidak berubah.
+                $customer = User::where('id', $lockedBooking->user_id)->lockForUpdate()->firstOrFail();
+                $amountToRefund = (float) $lockedBooking->total_amount;
+
+                if (! $lockedBooking->refunded_at) {
+                    $customer->increment('balance', $amountToRefund);
+                }
+
+                $now = now();
+                $lockedBooking->update([
+                    'status' => 'REJECTED',
+                    'rejection_reason' => $validated['rejection_reason'],
+                    'rejected_at' => $now,
+                    'refund_amount' => $amountToRefund,
+                    'refunded_at' => $lockedBooking->refunded_at ?? $now,
+                    'payment_deadline' => $now->copy()->addMinutes(self::PAYMENT_TIMEOUT_MINUTES),
+                ]);
+
+                if ($lockedBooking->payment) {
+                    $lockedBooking->payment->update([
+                        'transaction_status' => 'rejected_refunded',
+                        'refund_amount' => $amountToRefund,
+                        'refunded_at' => $lockedBooking->payment->refunded_at ?? $now,
+                    ]);
+                }
+
+                return $amountToRefund;
+            });
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
         }
 
-        DB::transaction(function () use ($booking, $validated) {
-            $booking->update([
-                'status' => 'REJECTED',
-                'rejection_reason' => $validated['rejection_reason'],
-                'rejected_at' => now(),
-                'payment_deadline' => now()->addMinutes(self::PAYMENT_TIMEOUT_MINUTES),
-            ]);
-
-            if ($booking->payment) {
-                $booking->payment->update([
-                    'transaction_status' => 'rejected',
-                ]);
-            }
-        });
-
-        return back()->with('success', "Bukti pembayaran {$booking->booking_code} ditolak dengan alasan tercatat. Pelanggan dapat mengunggah ulang bukti yang valid.");
+        return back()->with('success', "Pembayaran {$booking->booking_code} ditolak. Saldo pelanggan sebesar Rp " . number_format($refundAmount, 0, ',', '.') . " otomatis dikembalikan, dan pendapatan serta tiket terjual tidak berubah.");
     }
 
     public function eticket($bookingCode)
